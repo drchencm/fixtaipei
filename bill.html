@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taipei PC Repair 台北電腦宅修 - 56mm 收據與報價產生器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- QRCode.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                            dark: '#0f172a'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Noto Sans TC"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* 56mm 熱敏紙模擬樣式 */
+        .receipt-paper {
+            width: 100%;
+            max-width: 280px; /* 約等於螢幕上的 56mm~58mm 視覺寬度 */
+            background-color: #ffffff;
+            color: #000000;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+            font-family: 'Noto Sans TC', ui-monospace, monospace;
+        }
+
+        .receipt-divider-dashed {
+            border-top: 1px dashed #000;
+            margin: 8px 0;
+        }
+
+        .receipt-divider-double {
+            border-top: 3px double #000;
+            margin: 8px 0;
+        }
+
+        /* 確保 QRCode.js 不會同時顯示 canvas 與 img 造成出現兩個 QR Code */
+        #qrcode-container img,
+        #qrcode-container canvas {
+            margin: 0 auto;
+            display: block !important;
+        }
+        #qrcode-container canvas + img {
+            display: none !important;
+        }
+
+        /* 列印專用樣式：僅輸出 56mm 熱敏紙區塊 */
+        @media print {
+            @page {
+                size: 58mm auto;
+                margin: 0mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area-wrapper {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .receipt-paper {
+                width: 54mm !important;
+                max-width: 54mm !important;
+                box-shadow: none !important;
+                margin: 0 auto !important;
+                padding: 3mm 2mm !important;
+                border-radius: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- 頂部導覽列 (列印時隱藏) -->
+    <header class="no-print border-b border-slate-800 bg-slate-900/90 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-print text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg text-white leading-tight">Taipei PC Repair 台北電腦宅修</h1>
+                    <p class="text-xs text-slate-400">56mm 熱敏紙收據與報價明細產生器</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="window.print()" class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+                    <i class="fa-solid fa-print mr-1.5"></i> 列印收據
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- 左側：控制與勾選表單 (列印時隱藏) -->
+            <div class="no-print lg:col-span-7 xl:col-span-8 space-y-6">
+
+                <!-- 1. 基本資訊設定 -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
+                            <i class="fa-solid fa-file-invoice"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-semibold text-white">1. 收據基本資訊</h2>
+                            <p class="text-xs text-slate-400">設定單號、日期時間與服務工程師</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label for="order-id-input" class="block text-xs font-medium text-slate-300 mb-1.5">收據單號</label>
+                            <input type="text" id="order-id-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="order-date-input" class="block text-xs font-medium text-slate-300 mb-1.5">日期時間</label>
+                            <input type="text" id="order-date-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                        <div>
+                            <label for="engineer-input" class="block text-xs font-medium text-slate-300 mb-1.5">服務人員</label>
+                            <input type="text" id="engineer-input" value="陳工程師" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 到府服務區域與車馬費 -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-semibold text-white">2. 到府服務區域與車馬費</h2>
+                            <p class="text-xs text-slate-400">選擇區域自動帶入車馬費，亦可手動輸入（填 0 則不列印車馬費）</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="district-select" class="block text-xs font-medium text-slate-300 mb-1.5">選擇服務區域 (台北市 / 新北市)</label>
+                            <select id="district-select" onchange="handleDistrictChange()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="300" data-label="台北市-市中心" selected>台北市 - 市中心 (中正/大安/信義/中山/松山/大同) - $300</option>
+                                <option value="400" data-label="台北市-次外圍">台北市 - 次外圍 (內湖/南港/士林/文山) - $400</option>
+                                <option value="500" data-label="台北市-蛋白區">台北市 - 蛋白區 (北投) - $500</option>
+                                <option value="400" data-label="新北市-近鄰區">新北市 - 近鄰區 (板橋/三重/永和/中和/新莊) - $400</option>
+                                <option value="600" data-label="新北市-中距離">新北市 - 中距離 (新店/蘆洲/汐止/土城) - $600</option>
+                                <option value="800" data-label="新北市-遠距離">新北市 - 遠距離 (樹林/鶯歌/三峽/泰山/五股/淡水) - $800</option>
+                                <option value="custom" data-label="自訂區域">手動輸入車馬費金額...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="travel-fee-input" class="block text-xs font-medium text-slate-300 mb-1.5">到府車馬費 (NT$)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-sm">$</span>
+                                <input type="number" id="travel-fee-input" value="300" min="0" step="50" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3.5 py-2.5 text-sm text-white font-semibold focus:ring-2 focus:ring-brand-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 標準維修與技術服務項目 -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
+                                <i class="fa-solid fa-list-check"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-semibold text-white">3. 標準維修與技術服務項目</h2>
+                                <p class="text-xs text-slate-400">可多選勾選，即時同步至右側收據</p>
+                            </div>
+                        </div>
+                        <button onclick="clearAllSelections()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 border border-slate-700 transition-colors">
+                            <i class="fa-solid fa-rotate-left mr-1"></i> 重置勾選
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="service-list">
+                        <!-- 由 JS 動態產生 12 項標準服務 -->
+                    </div>
+                </div>
+
+                <!-- 4. 特殊救援項目 -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                            <i class="fa-solid fa-database"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base sm:text-lg font-semibold text-white">4. 特殊救援項目 (視難度估價)</h2>
+                            <p class="text-xs text-slate-400">硬碟或儲存裝置資料救援</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-start space-x-3">
+                            <input type="checkbox" id="item-data-recovery-check" onchange="updateReceipt()" class="mt-1 w-4 h-4 rounded text-brand-600 bg-slate-700 border-slate-600 focus:ring-brand-500 cursor-pointer">
+                            <div>
+                                <label for="item-data-recovery-check" class="text-sm font-medium text-white cursor-pointer hover:text-amber-400 transition-colors">
+                                    硬碟資料救援
+                                </label>
+                                <p class="text-xs text-slate-400 mt-0.5">邏輯損壞/誤刪除/硬體故障救援（現場檢測確認最終報價）</p>
+                            </div>
+                        </div>
+                        <div class="w-full sm:w-40 flex-shrink-0">
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">NT$</span>
+                                <input type="number" id="item-data-recovery-price" placeholder="輸入金額" min="0" step="100" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-11 pr-3 py-2 text-sm text-right text-amber-400 font-semibold focus:ring-2 focus:ring-amber-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 右側：56mm 熱敏紙即時預覽 & 操作按鈕 -->
+            <div class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 space-y-4">
+
+                <!-- 操作按鈕區 (列印時隱藏) -->
+                <div class="no-print bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2.5">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                        <span><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> 快速輸出</span>
+                        <span id="item-count-badge" class="px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 border border-brand-500/30 font-semibold">
+                            已選 2 項
+                        </span>
+                    </div>
+                    <button onclick="copyDetailedQuote()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow-lg shadow-brand-600/30 transition-all flex items-center justify-center space-x-2 text-sm">
+                        <i class="fa-solid fa-copy"></i>
+                        <span>複製報價明細 (LINE/文字)</span>
+                    </button>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <a id="line-share-btn" href="#" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 px-3 rounded-xl transition-all flex items-center justify-center space-x-1.5 text-sm">
+                            <i class="fa-brands fa-line text-base"></i>
+                            <span>傳送至 LINE</span>
+                        </a>
+                        <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 px-3 rounded-xl transition-all flex items-center justify-center space-x-1.5 text-sm">
+                            <i class="fa-solid fa-print"></i>
+                            <span>列印 56mm</span>
+                        </button>
+                    </div>
+                    <!-- 複製成功提示 -->
+                    <div id="toast-message" class="hidden text-center text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 py-2 rounded-lg">
+                        <i class="fa-solid fa-circle-check mr-1"></i> 報價明細已複製到剪貼簿！
+                    </div>
+                </div>
+
+                <!-- 56mm 熱敏紙收據實體預覽區 -->
+                <div id="print-area-wrapper" class="flex justify-center">
+                    <div class="receipt-paper rounded-sm p-5 text-[12px] leading-snug">
+
+                        <!-- 店名抬頭 -->
+                        <div class="text-center mb-2">
+                            <div class="text-[15px] font-black tracking-wide">Taipei PC Repair</div>
+                            <div class="text-[16px] font-black tracking-widest mt-0.5">台北電腦宅修</div>
+                            <div class="text-[11px] font-medium mt-0.5">專業到府維修與技術支援</div>
+                        </div>
+
+                        <div class="receipt-divider-dashed"></div>
+
+                        <!-- 基本資訊 -->
+                        <div class="space-y-0.5 text-[11px]">
+                            <div class="flex justify-between">
+                                <span>單號：</span>
+                                <span id="rcpt-order-id" class="font-mono font-bold">20261223-001</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>日期：</span>
+                                <span id="rcpt-date" class="font-mono">2026/12/23 07:22</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>服務人員：</span>
+                                <span id="rcpt-engineer">陳工程師</span>
+                            </div>
+                        </div>
+
+                        <div class="receipt-divider-dashed"></div>
+
+                        <!-- 欄位標題 -->
+                        <div class="flex justify-between font-bold text-[11px] mb-1">
+                            <span>項目</span>
+                            <span>金額</span>
+                        </div>
+                        <div class="receipt-divider-dashed"></div>
+
+                        <!-- 項目明細列表 -->
+                        <div id="rcpt-items-container" class="space-y-1.5 text-[11px] min-h-[40px]">
+                            <!-- JS 動態渲染 -->
+                        </div>
+
+                        <div class="receipt-divider-dashed"></div>
+
+                        <!-- 小計與總計 -->
+                        <div class="space-y-1 text-[11px]">
+                            <div class="flex justify-between">
+                                <span>項目小計：</span>
+                                <span id="rcpt-subtotal" class="font-mono">$0</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>到府車馬費：</span>
+                                <span id="rcpt-travel-fee" class="font-mono">$300</span>
+                            </div>
+                        </div>
+
+                        <div class="receipt-divider-double"></div>
+
+                        <div class="flex justify-between items-baseline font-black text-[14px] py-0.5">
+                            <span>實收總金額：</span>
+                            <span id="rcpt-total" class="font-mono text-[16px]">NT$300</span>
+                        </div>
+
+                        <div class="receipt-divider-double"></div>
+
+                        <!-- 售後保障備註 -->
+                        <div class="mt-3 text-[10.5px] leading-relaxed">
+                            <div class="text-center font-black text-[11px] mb-1.5">【 本單享專屬售後保障 】</div>
+                            <div class="space-y-1.5">
+                                <div>
+                                    <div class="font-bold">1. 7天保固：</div>
+                                    <div class="pl-3">本次服務享 7 天貼心保固，相同問題免費覆檢處理。</div>
+                                </div>
+                                <div>
+                                    <div class="font-bold">2. 線上諮詢：</div>
+                                    <div class="pl-3">掃描下方 QR Code，維修問題隨時線上聯繫工程師。</div>
+                                </div>
+                                <div>
+                                    <div class="font-bold">3. 舊客優惠：</div>
+                                    <div class="pl-3">下次預約憑本單單號，即享舊客專屬折扣。</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="receipt-divider-dashed mt-3"></div>
+
+                        <!-- QR Code 區塊（嚴格僅保留 1 個 QR Code） -->
+                        <div class="text-center pt-2 pb-1">
+                            <div id="qrcode-container" class="flex justify-center mb-2"></div>
+                            <div class="font-bold text-[12px] mt-1">感謝您的支持！</div>
+                            <div class="text-[11px] mt-0.5">歡迎加入 LINE 官方帳號</div>
+                            <div class="text-[11px]">獲取免費線上初步診斷</div>
+                            <div class="text-[10px] font-mono break-all mt-1 text-neutral-700">http://www.fixtaipei.com/rate.html</div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾 (列印時隱藏) -->
+    <footer class="no-print border-t border-slate-800 bg-slate-950 py-5 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            <p>© 2026 Taipei PC Repair 台北電腦宅修 · 本工具支援瀏覽器直接列印 56mm / 58mm 熱敏紙收據</p>
+        </div>
+    </footer>
+
+    <script>
+        // 標準維修與技術服務清單（12項）
+        const standardServices = [
+            { id: 'srv-1', name: '代購零件服務費', price: 200, desc: '協助選購與代購硬體零件' },
+            { id: 'srv-2', name: '作業系統重灌 (含驅動)', price: 1500, desc: 'Windows/Mac 系統安裝與驅動設定' },
+            { id: 'srv-3', name: '內部清潔保養', price: 1000, desc: '主機深層除塵、散熱膏重塗' },
+            { id: 'srv-4', name: '內部風扇清潔', price: 500, desc: '風扇葉片除塵與潤滑' },
+            { id: 'srv-5', name: '到府檢測費', price: 800, desc: '工程師親自到府硬體故障排除與診斷' },
+            { id: 'srv-6', name: '基本檢測費', price: 500, desc: '店面/遠端基礎問題診斷' },
+            { id: 'srv-7', name: '專業技術服務費', price: 1000, desc: '複雜軟硬體設定、網路除錯' },
+            { id: 'srv-8', name: '更換固態硬碟 (SSD) (含系統轉移/重灌)', price: 2000, desc: '高速 SSD 換裝與資料系統無縫轉移' },
+            { id: 'srv-9', name: '系統重灌與優化', price: 1200, desc: '系統重裝、垃圾清理與開機加速' },
+            { id: 'srv-10', name: '維修費', price: 1000, desc: '標準硬體更換與維修工資' },
+            { id: 'srv-11', name: '軟體安裝服務費', price: 500, desc: '常用軟體與周邊驅動程式安裝' },
+            { id: 'srv-12', name: '遠端技術支援', price: 1000, desc: '線上遠端連線問題排除，以次計費' }
+        ];
+
+        const QR_TARGET_URL = 'http://www.fixtaipei.com/rate.html';
+
+        // 初始化預設單號與日期
+        function initDefaults() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+
+            document.getElementById('order-id-input').value = `${yyyy}${mm}${dd}-001`;
+            document.getElementById('order-date-input').value = `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+        }
+
+        // 產生單一 QR Code（先清空容器並防止 canvas/img 重複顯示）
+        function generateQRCode() {
+            const qrContainer = document.getElementById('qrcode-container');
+            if (!qrContainer) return;
+            qrContainer.innerHTML = '';
+            try {
+                new QRCode(qrContainer, {
+                    text: QR_TARGET_URL,
+                    width: 112,
+                    height: 112,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+                // 若函式庫同時建立 canvas 與 img，僅保留其中一個避免出現兩個 QR Code
+                const imgs = qrContainer.querySelectorAll('img');
+                const canvases = qrContainer.querySelectorAll('canvas');
+                if (canvases.length > 0 && imgs.length > 0) {
+                    imgs.forEach(img => img.remove());
+                }
+            } catch (e) {
+                console.error('QR Code 生成失敗:', e);
+                qrContainer.innerHTML = '<div class="text-[10px] border border-dashed border-black p-2">QR Code 載入失敗</div>';
+            }
+        }
+
+        // 渲染標準服務清單
+        function renderServices() {
+            const container = document.getElementById('service-list');
+            container.innerHTML = standardServices.map(item => `
+                <label for="${item.id}" class="bg-slate-800/50 border border-slate-700/60 hover:border-brand-500/60 rounded-xl p-3.5 transition-all flex items-start space-x-3 cursor-pointer group select-none">
+                    <input type="checkbox" id="${item.id}" onchange="updateReceipt()" class="mt-0.5 w-4 h-4 rounded text-brand-600 bg-slate-700 border-slate-600 focus:ring-brand-500 cursor-pointer flex-shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-sm font-medium text-slate-200 group-hover:text-brand-300 transition-colors leading-snug">${item.name}</span>
+                            <span class="text-xs font-bold text-brand-400 whitespace-nowrap">NT$ ${item.price.toLocaleString()}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">${item.desc}</p>
+                    </div>
+                </label>
+            `).join('');
+        }
+
+        // 區域切換處理
+        function handleDistrictChange() {
+            const select = document.getElementById('district-select');
+            const input = document.getElementById('travel-fee-input');
+            if (select.value !== 'custom') {
+                input.value = select.value;
+            }
+            updateReceipt();
+        }
+
+        // 取得目前所有已選項目與金額計算
+        function getReceiptData() {
+            const orderId = document.getElementById('order-id-input').value.trim() || '-';
+            const orderDate = document.getElementById('order-date-input').value.trim() || '-';
+            const engineer = document.getElementById('engineer-input').value.trim() || '-';
+
+            const select = document.getElementById('district-select');
+            const selectedOption = select.options[select.selectedIndex];
+            const districtLabel = selectedOption ? selectedOption.getAttribute('data-label') : '';
+            const travelFee = Math.max(0, parseInt(document.getElementById('travel-fee-input').value) || 0);
+
+            let subtotal = 0;
+            const selectedItems = [];
+
+            standardServices.forEach(item => {
+                const cb = document.getElementById(item.id);
+                if (cb && cb.checked) {
+                    subtotal += item.price;
+                    selectedItems.push({ name: item.name, price: item.price });
+                }
+            });
+
+            const recoveryCheck = document.getElementById('item-data-recovery-check');
+            const recoveryPrice = Math.max(0, parseInt(document.getElementById('item-data-recovery-price').value) || 0);
+            if (recoveryCheck && recoveryCheck.checked) {
+                subtotal += recoveryPrice;
+                selectedItems.push({
+                    name: recoveryPrice > 0 ? '硬碟資料救援' : '硬碟資料救援 (現場估價)',
+                    price: recoveryPrice
+                });
+            }
+
+            const grandTotal = subtotal + travelFee;
+
+            return {
+                orderId,
+                orderDate,
+                engineer,
+                districtLabel,
+                travelFee,
+                selectedItems,
+                subtotal,
+                grandTotal
+            };
+        }
+
+        // 即時更新收據畫面與 LINE 分享連結
+        function updateReceipt() {
+            const data = getReceiptData();
+
+            document.getElementById('rcpt-order-id').innerText = data.orderId;
+            document.getElementById('rcpt-date').innerText = data.orderDate;
+            document.getElementById('rcpt-engineer').innerText = data.engineer;
+            document.getElementById('rcpt-subtotal').innerText = `$${data.subtotal.toLocaleString()}`;
+            document.getElementById('rcpt-travel-fee').innerText = `$${data.travelFee.toLocaleString()}`;
+            document.getElementById('rcpt-total').innerText = `NT$${data.grandTotal.toLocaleString()}`;
+            document.getElementById('item-count-badge').innerText = `已選 ${data.selectedItems.length} 項服務`;
+
+            const container = document.getElementById('rcpt-items-container');
+            let html = '';
+
+            // 顯示車馬費明細（若有金額）
+            if (data.travelFee > 0) {
+                html += `
+                    <div>
+                        <div class="flex justify-between items-start gap-2">
+                            <span>到府車馬費</span>
+                            <span class="font-mono whitespace-nowrap">$${data.travelFee.toLocaleString()}</span>
+                        </div>
+                        ${data.districtLabel ? `<div class="text-[10px] text-neutral-600 pl-2">(${data.districtLabel})</div>` : ''}
+                    </div>
+                `;
+            }
+
+            // 顯示已勾選服務項目
+            data.selectedItems.forEach(item => {
+                html += `
+                    <div class="flex justify-between items-start gap-2">
+                        <span class="leading-tight">${item.name}</span>
+                        <span class="font-mono whitespace-nowrap">$${item.price.toLocaleString()}</span>
+                    </div>
+                `;
+            });
+
+            if (html === '') {
+                html = `<div class="text-center text-neutral-500 py-2">尚未勾選服務項目</div>`;
+            }
+
+            container.innerHTML = html;
+
+            // 更新 LINE 分享連結
+            const plainText = buildPlainTextReceipt(data);
+            document.getElementById('line-share-btn').href = `https://line.me/R/msg/text/?${encodeURIComponent(plainText)}`;
+        }
+
+        // 建立純文字報價明細（供複製與 LINE 分享）
+        function buildPlainTextReceipt(data) {
+            let text = `Taipei PC Repair 台北電腦宅修\n`;
+            text += `專業到府維修與技術支援\n`;
+            text += `------------------------------\n`;
+            text += `單號：${data.orderId}\n`;
+            text += `日期：${data.orderDate}\n`;
+            text += `服務人員：${data.engineer}\n`;
+            text += `------------------------------\n`;
+
+            if (data.travelFee > 0) {
+                text += `• 到府車馬費 (${data.districtLabel})：$${data.travelFee.toLocaleString()}\n`;
+            }
+            if (data.selectedItems.length > 0) {
+                data.selectedItems.forEach(i => {
+                    text += `• ${i.name}：$${i.price.toLocaleString()}\n`;
+                });
+            } else if (data.travelFee === 0) {
+                text += `(尚未勾選服務項目)\n`;
+            }
+
+            text += `------------------------------\n`;
+            text += `項目小計：$${data.subtotal.toLocaleString()}\n`;
+            text += `到府車馬費：$${data.travelFee.toLocaleString()}\n`;
+            text += `==============================\n`;
+            text += `實收總金額：NT$${data.grandTotal.toLocaleString()}\n`;
+            text += `==============================\n\n`;
+            text += `【 本單享專屬售後保障 】\n`;
+            text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
+            text += `2. 線上諮詢：掃描 QR Code 或點擊下方連結，維修問題隨時線上聯繫工程師。\n`;
+            text += `3. 舊客優惠：下次預約憑本單單號，即享舊客專屬折扣。\n\n`;
+            text += `感謝您的支持！\n`;
+            text += `歡迎加入 LINE 官方帳號，獲取免費線上初步診斷：\n`;
+            text += `${QR_TARGET_URL}`;
+
+            return text;
+        }
+
+        // 複製報價明細到剪貼簿 (使用相容 iFrame 的 execCommand)
+        function copyDetailedQuote() {
+            const data = getReceiptData();
+            const text = buildPlainTextReceipt(data);
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const toast = document.getElementById('toast-message');
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // 重置勾選
+        function clearAllSelections() {
+            standardServices.forEach(item => {
+                const cb = document.getElementById(item.id);
+                if (cb) cb.checked = false;
+            });
+            document.getElementById('item-data-recovery-check').checked = false;
+            document.getElementById('item-data-recovery-price').value = '';
+            document.getElementById('district-select').selectedIndex = 0;
+            document.getElementById('travel-fee-input').value = 300;
+            updateReceipt();
+        }
+
+        // 頁面載入後初始化
+        window.onload = function() {
+            initDefaults();
+            renderServices();
+            // 預設勾選「作業系統重灌」方便一開啟就能看到完整範例收據
+            const defaultSrv = document.getElementById('srv-2');
+            if (defaultSrv) defaultSrv.checked = true;
+            generateQRCode();
+            updateReceipt();
+        };
+    </script>
+</body>
+</html>
