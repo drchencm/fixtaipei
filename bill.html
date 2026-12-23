@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <!-- QRCode.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- html2pdf.js CDN (直接匯出 PDF 收據) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -295,6 +297,10 @@
                             <span>列印 56mm</span>
                         </button>
                     </div>
+                    <button id="export-pdf-btn" onclick="exportReceiptPDF()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow-lg shadow-rose-600/20 transition-all flex items-center justify-center space-x-2 text-sm">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>匯出 PDF 收據</span>
+                    </button>
                     <!-- 複製成功提示 -->
                     <div id="toast-message" class="hidden text-center text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 py-2 rounded-lg">
                         <i class="fa-solid fa-circle-check mr-1"></i> 報價明細已複製到剪貼簿！
@@ -377,7 +383,7 @@
                                 </div>
                                 <div>
                                     <div class="font-bold">2. 線上諮詢：</div>
-                                    <div class="pl-3">掃描下方 QR Code，維修問題隨時線上聯繫工程師。</div>
+                                    <div class="pl-3">選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。</div>
                                 </div>
                                 <div>
                                     <div class="font-bold">3. 舊客優惠：</div>
@@ -394,9 +400,9 @@
                             <div class="text-[10.5px] mb-2">掃描下方 QR Code 留下您的寶貴意見</div>
                             <div id="qrcode-container" class="flex justify-center mb-2"></div>
                             <div class="font-bold text-[12px] mt-1">感謝您的支持！</div>
-                            <div class="text-[11px] mt-0.5">歡迎加入 LINE 官方帳號</div>
-                            <div class="text-[11px]">獲取免費線上初步診斷</div>
-                            <div class="text-[10px] font-mono break-all mt-1 text-neutral-700">http://www.fixtaipei.com/rate.html</div>
+                            <div class="text-[11px] mt-0.5">選擇您最習慣的通訊軟體聯繫我們</div>
+                            <div class="text-[11px]">維修問題隨時線上諮詢</div>
+                            <div class="text-[10px] font-mono break-all mt-1 text-neutral-700">fixtaipei.com</div>
                         </div>
 
                     </div>
@@ -622,14 +628,43 @@
             text += `==============================\n\n`;
             text += `【 本單享專屬售後保障 】\n`;
             text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
-            text += `2. 線上諮詢：掃描 QR Code，維修問題隨時線上聯繫工程師。\n`;
+            text += `2. 線上諮詢：選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。\n`;
             text += `3. 舊客優惠：下次預約憑本單單號，即享舊客專屬折扣。\n\n`;
             text += `感謝您的支持！\n`;
             text += `邀請您為本次服務滿意度評分：\n`;
-            text += `歡迎加入 LINE 官方帳號，獲取免費線上初步診斷：\n`;
-            text += `${QR_TARGET_URL}`;
+            text += `fixtaipei.com`;
 
             return text;
+        }
+
+        // 匯出收據為 PDF 檔案
+        function exportReceiptPDF() {
+            const btn = document.getElementById('export-pdf-btn');
+            const originalHTML = btn.innerHTML;
+            const receiptEl = document.querySelector('.receipt-paper');
+            const data = getReceiptData();
+
+            if (!receiptEl) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在產生 PDF...</span>';
+
+            const opt = {
+                margin: [2, 2, 2, 2],
+                filename: `TaipeiPCRepair_${data.orderId}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'mm', format: [58, 195], orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(receiptEl).save().then(() => {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+            }).catch(err => {
+                console.error('PDF 匯出失敗:', err);
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+            });
         }
 
         // 複製報價明細到剪貼簿 (使用相容 iFrame 的 execCommand)
