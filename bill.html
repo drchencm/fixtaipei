@@ -649,22 +649,36 @@
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>正在產生 PDF...</span>';
 
+            // 修正手機版瀏覽器捲動偏移與 Canvas 記憶體上限導致空白的問題
+            window.scrollTo(0, 0);
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            const canvasScale = isMobile ? 2 : 3;
+
             const opt = {
                 margin: [2, 2, 2, 2],
                 filename: `TaipeiPCRepair_${data.orderId}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 3, useCORS: true, backgroundColor: '#ffffff' },
+                html2canvas: {
+                    scale: canvasScale,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: 0
+                },
                 jsPDF: { unit: 'mm', format: [58, 195], orientation: 'portrait' }
             };
 
-            html2pdf().set(opt).from(receiptEl).save().then(() => {
-                btn.disabled = false;
-                btn.innerHTML = originalHTML;
-            }).catch(err => {
-                console.error('PDF 匯出失敗:', err);
-                btn.disabled = false;
-                btn.innerHTML = originalHTML;
-            });
+            // 預留短暫時間讓畫面捲動定位完成後再擷取
+            setTimeout(() => {
+                html2pdf().set(opt).from(receiptEl).save().then(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHTML;
+                }).catch(err => {
+                    console.error('PDF 匯出失敗:', err);
+                    btn.disabled = false;
+                    btn.innerHTML = originalHTML;
+                });
+            }, 100);
         }
 
         // 複製報價明細到剪貼簿 (使用相容 iFrame 的 execCommand)
