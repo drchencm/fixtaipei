@@ -82,27 +82,23 @@
             margin: 8px 0;
         }
 
-        /* 確保 QRCode.js 不會同時顯示 canvas 與 img 造成出現兩個 QR Code */
-        #qrcode-container img,
-        #qrcode-container canvas {
-            margin: 0 auto;
-            display: block !important;
-        }
-        #qrcode-container canvas + img {
-            display: none !important;
-        }
-
-        /* 列印專用樣式：僅輸出 56mm 熱敏紙區塊 */
+        /* 列印專用樣式：僅輸出 56mm 熱敏紙區塊並強制單頁不切斷 */
         @media print {
             @page {
                 size: 58mm auto;
                 margin: 0mm;
             }
-            body {
+            html, body {
                 background: #ffffff !important;
                 color: #000000 !important;
                 margin: 0 !important;
                 padding: 0 !important;
+                height: auto !important;
+                min-height: 0 !important;
+            }
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
             }
             .no-print {
                 display: none !important;
@@ -113,6 +109,8 @@
                 width: 100% !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
             .receipt-paper {
                 width: 54mm !important;
@@ -121,6 +119,8 @@
                 margin: 0 auto !important;
                 padding: 3mm 2mm !important;
                 border-radius: 0 !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>
@@ -630,14 +630,16 @@
             text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
             text += `2. 線上諮詢：選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。\n`;
             text += `3. 舊客優惠：下次預約憑本單單號，即享舊客專屬折扣。\n\n`;
+            text += `★ 邀請您為本次服務滿意度評分 ★\n`;
+            text += `http://www.fixtaipei.com/rate.html\n\n`;
             text += `感謝您的支持！\n`;
-            text += `邀請您為本次服務滿意度評分：\n`;
+            text += `選擇您最習慣的通訊軟體聯繫我們，維修問題隨時線上諮詢\n`;
             text += `fixtaipei.com`;
 
             return text;
         }
 
-        // 匯出收據為 PDF 檔案
+        // 匯出收據為單頁 PDF 檔案
         function exportReceiptPDF() {
             const btn = document.getElementById('export-pdf-btn');
             const originalHTML = btn.innerHTML;
@@ -654,8 +656,16 @@
             const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
             const canvasScale = isMobile ? 2 : 3;
 
+            // 動態計算收據實際高度（換算為 mm），確保永遠匯出成單一頁面不換頁
+            const rect = receiptEl.getBoundingClientRect();
+            const pdfWidthMm = 58;
+            const marginMm = 2;
+            const contentWidthMm = pdfWidthMm - marginMm * 2;
+            const pxToMm = contentWidthMm / (rect.width || 280);
+            const pdfHeightMm = Math.max(120, Math.ceil(receiptEl.scrollHeight * pxToMm) + marginMm * 2 + 4);
+
             const opt = {
-                margin: [2, 2, 2, 2],
+                margin: [marginMm, marginMm, marginMm, marginMm],
                 filename: `TaipeiPCRepair_${data.orderId}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: {
@@ -665,7 +675,8 @@
                     scrollX: 0,
                     scrollY: 0
                 },
-                jsPDF: { unit: 'mm', format: [58, 195], orientation: 'portrait' }
+                jsPDF: { unit: 'mm', format: [pdfWidthMm, pdfHeightMm], orientation: 'portrait' },
+                pagebreak: { mode: ['avoid-all'] }
             };
 
             // 預留短暫時間讓畫面捲動定位完成後再擷取
