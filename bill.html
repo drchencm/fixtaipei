@@ -82,6 +82,19 @@
             margin: 8px 0;
         }
 
+        /* 確保 QR Code 置中且清晰顯示（防止重複節點） */
+        #qrcode-container img,
+        #qrcode-container canvas {
+            display: block !important;
+            margin: 0 auto !important;
+            width: 112px !important;
+            height: 112px !important;
+        }
+        #qrcode-container img + canvas,
+        #qrcode-container canvas + img {
+            display: none !important;
+        }
+
         /* 列印專用樣式：僅輸出 56mm 熱敏紙區塊並強制單頁不切斷 */
         @media print {
             @page {
@@ -456,6 +469,18 @@
             const qrContainer = document.getElementById('qrcode-container');
             if (!qrContainer) return;
             qrContainer.innerHTML = '';
+
+            // 備援方案：若 QRCode.js 尚未載入或異常，改用穩定外部 QR API 圖片
+            if (typeof QRCode === 'undefined') {
+                const fallbackImg = document.createElement('img');
+                fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=112x112&data=${encodeURIComponent(QR_TARGET_URL)}`;
+                fallbackImg.alt = '評分 QR Code';
+                fallbackImg.width = 112;
+                fallbackImg.height = 112;
+                qrContainer.appendChild(fallbackImg);
+                return;
+            }
+
             try {
                 new QRCode(qrContainer, {
                     text: QR_TARGET_URL,
@@ -465,15 +490,20 @@
                     colorLight: '#ffffff',
                     correctLevel: QRCode.CorrectLevel.M
                 });
-                // 若函式庫同時建立 canvas 與 img，僅保留其中一個避免出現兩個 QR Code
+                // 若函式庫同時建立 canvas 與 img，優先保留 canvas（對列印與 PDF 匯出更穩定）
                 const imgs = qrContainer.querySelectorAll('img');
                 const canvases = qrContainer.querySelectorAll('canvas');
                 if (canvases.length > 0 && imgs.length > 0) {
                     imgs.forEach(img => img.remove());
                 }
             } catch (e) {
-                console.error('QR Code 生成失敗:', e);
-                qrContainer.innerHTML = '<div class="text-[10px] border border-dashed border-black p-2">QR Code 載入失敗</div>';
+                console.error('QR Code 生成失敗，改用備援圖片:', e);
+                const fallbackImg = document.createElement('img');
+                fallbackImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=112x112&data=${encodeURIComponent(QR_TARGET_URL)}`;
+                fallbackImg.alt = '評分 QR Code';
+                fallbackImg.width = 112;
+                fallbackImg.height = 112;
+                qrContainer.appendChild(fallbackImg);
             }
         }
 
