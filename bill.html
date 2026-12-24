@@ -657,6 +657,62 @@
             text += `到府車馬費 (${data.districtLabel})：$${data.travelFee.toLocaleString()}\n`;
             data.selectedItems.forEach(item => {
                 text += `${item.name}：$${item.price.toLocaleString()}\n`;
+            });
+            text += `------------------------------\n`;
+            text += `項目小計：$${data.subtotal.toLocaleString()}\n`;
+            text += `到府車馬費：$${data.travelFee.toLocaleString()}\n`;
+            if (data.discountAmount > 0) {
+                text += `${data.discountLabel}：-$${data.discountAmount.toLocaleString()}\n`;
+            }
+            text += `==============================\n`;
+            text += `實收總金額：NT$${data.grandTotal.toLocaleString()}\n`;
+            text += `==============================\n\n`;
+            text += `【 本單享專屬售後保障 】\n`;
+            text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
+            text += `2. 線上諮詢：選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。\n`;
+            text += `3. 舊客優惠：再次預約憑此憑證單號，即享舊客專屬折扣優惠。\n\n`;
+            text += `邀請您為本次服務滿意度評分：\n`;
+            text += `${RATE_URL}\n\n`;
+            text += `感謝您的支持！\n`;
+            text += `選擇您最習慣的通訊軟體與我們聯繫\n`;
+            text += `獲取免費線上初步診斷\n`;
+            text += `fixtaipei.com`;
+            return text;
+        }
+
+        // 複製純文字報價明細至剪貼簿
+        function copyDetailedQuote() {
+            const data = getReceiptData();
+            const text = buildPlainTextReceipt(data);
+
+            const showToast = () => {
+                const toast = document.getElementById('toast-message');
+                if (!toast) return;
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 2500);
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(showToast).catch(() => {
+                    const tempInput = document.createElement('textarea');
+                    tempInput.value = text;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                    showToast();
+                });
+            } else {
+                const tempInput = document.createElement('textarea');
+                tempInput.value = text;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                showToast();
+            }
+        }
+
         // 匯出一頁式 PDF 收據（修正文字偏右、意外分頁與手機版空白問題）
         function exportReceiptPDF() {
             const element = document.getElementById('receipt-paper');
