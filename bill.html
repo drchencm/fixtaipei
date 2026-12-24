@@ -12,8 +12,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
     <!-- QRCode.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <!-- html2pdf.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- html2canvas + jsPDF（直接截圖寫入 PDF，避免 html2pdf 容器偏移裁切右側文字） -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -129,6 +130,11 @@
                 border-radius: 0 !important;
                 break-inside: avoid !important;
                 page-break-inside: avoid !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .receipt-divider {
+                border-top-color: #000000 !important;
             }
         }
     </style>
@@ -162,14 +168,19 @@
 
                 <!-- 1. 收據基本資訊 -->
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
-                    <div class="flex items-center space-x-3 mb-4">
-                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
-                            <i class="fa-solid fa-file-invoice"></i>
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
+                                <i class="fa-solid fa-file-invoice"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-semibold text-white">1. 收據基本資訊</h2>
+                                <p class="text-xs text-slate-400">單號依日期自動遞增，可依現場需求修改</p>
+                            </div>
                         </div>
-                        <div>
-                            <h2 class="text-base sm:text-lg font-semibold text-white">1. 收據基本資訊</h2>
-                            <p class="text-xs text-slate-400">單號與時間預設自動帶入，可依現場需求修改</p>
-                        </div>
+                        <button type="button" onclick="startNewOrder()" class="text-xs text-brand-300 hover:text-white transition-colors px-2.5 py-1.5 rounded-lg bg-brand-500/10 hover:bg-brand-500/25 whitespace-nowrap">
+                            <i class="fa-solid fa-plus mr-1"></i> 開新單
+                        </button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -270,7 +281,7 @@
                         <div class="w-full sm:w-40 flex-shrink-0">
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">NT$</span>
-                                <input type="number" id="item-data-recovery-price" placeholder="輸入金額" min="0" step="100" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-11 pr-3 py-2 text-sm text-right text-amber-400 font-semibold font-mono focus:ring-2 focus:ring-amber-500 outline-none">
+                                <input type="number" id="item-data-recovery-price" placeholder="輸入金額" min="0" step="100" oninput="onRecoveryPriceInput()" class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-11 pr-3 py-2 text-sm text-right text-amber-400 font-semibold font-mono focus:ring-2 focus:ring-amber-500 outline-none">
                             </div>
                         </div>
                     </div>
@@ -369,13 +380,13 @@
 
                         <!-- 小計與總計 -->
                         <div class="space-y-1 text-[11px] text-slate-800">
-                            <div class="flex justify-between">
-                                <span>項目小計</span>
-                                <span id="rcpt-subtotal" class="font-mono">$0</span>
+                            <div class="flex justify-between gap-2">
+                                <span class="min-w-0 break-words">服務小計</span>
+                                <span id="rcpt-subtotal" class="font-mono whitespace-nowrap">$0</span>
                             </div>
-                            <div class="flex justify-between">
-                                <span>到府車馬費</span>
-                                <span id="rcpt-travel-fee" class="font-mono">$300</span>
+                            <div class="flex justify-between items-start gap-2">
+                                <span class="min-w-0 break-words">到府車馬費<div id="rcpt-district-label" class="text-[9.5px] text-slate-500"></div></span>
+                                <span id="rcpt-travel-fee" class="font-mono whitespace-nowrap">$300</span>
                             </div>
                             <div id="rcpt-discount-row" class="hidden flex justify-between font-bold text-slate-900">
                                 <span id="rcpt-discount-label">優惠減免</span>
@@ -459,7 +470,8 @@
 
     <!-- 應用邏輯 -->
     <script>
-        const RATE_URL = 'http://www.fixtaipei.com/rate.html';
+        // 使用 HTTPS：原 HTTP 網址會 301 跳轉，若本頁以 HTTPS 開啟會被混用內容封鎖
+        const RATE_URL = 'https://www.fixtaipei.com/rate.html';
 
         // 12 項標準固定價格維修服務
         const standardServices = [
@@ -477,17 +489,79 @@
             { id: 'srv-12', name: '遠端技術支援', price: 1000, desc: '線上遠端連線問題排除 (以次計費)' }
         ];
 
+        // HTML 轉義，避免客戶名稱或單號中的特殊字元破壞收據版面
+        function escHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        // 檔名安全字元
+        function sanitizeFilename(name) {
+            return String(name || 'receipt').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || 'receipt';
+        }
+
+        // 顯示提示訊息（成功 / 錯誤）
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast-message');
+            if (!toast) return;
+            const color = type === 'error'
+                ? 'text-rose-400 bg-rose-500/10 border-rose-500/20'
+                : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
+            const icon = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check';
+            toast.className = `no-print text-center text-xs border py-2 rounded-lg transition-all ${color}`;
+            toast.innerHTML = `<i class="fa-solid ${icon} mr-1"></i> ${escHtml(message)}`;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._toastTimer);
+            toast._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function getTodayKey() {
+            const now = new Date();
+            return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getNowDateTime() {
+            const now = new Date();
+            return `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // 當日流水號：consume=true 時才遞增並寫入 localStorage，重新整理不會跳號
+        function getNextOrderId(consume = false) {
+            const key = `tpc_receipt_seq_${getTodayKey()}`;
+            let seq = 1;
+            try {
+                seq = Math.max(1, parseInt(localStorage.getItem(key) || '1', 10));
+            } catch (err) { /* 無 localStorage 時使用 1 */ }
+            if (consume) {
+                try { localStorage.setItem(key, String(seq + 1)); } catch (err) { /* ignore */ }
+            }
+            return `${getTodayKey()}-${String(seq).padStart(3, '0')}`;
+        }
+
         // 初始化預設單號與日期時間
         function initDefaults() {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, '0');
-            const d = String(now.getDate()).padStart(2, '0');
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('order-id-input').value = getNextOrderId(false);
+            document.getElementById('order-date-input').value = getNowDateTime();
+        }
 
-            document.getElementById('order-id-input').value = `${y}${m}${d}-001`;
-            document.getElementById('order-date-input').value = `${y}/${m}/${d} ${hh}:${mm}`;
+        // 輸入資料救援金額時自動勾選，避免忘了勾選而漏計
+        function onRecoveryPriceInput() {
+            const price = parseFloat(document.getElementById('item-data-recovery-price').value) || 0;
+            if (price > 0) {
+                document.getElementById('item-data-recovery-check').checked = true;
+            }
+            updateReceipt();
+        }
+
+        // 開新單：遞增流水號、更新時間並清空上一張的客戶與服務
+        function startNewOrder() {
+            clearAllSelections();
+            document.getElementById('customer-name-input').value = '';
+            document.getElementById('order-id-input').value = getNextOrderId(true);
+            document.getElementById('order-date-input').value = getNowDateTime();
+            updateReceipt();
+            showToast('已開立新單，單號已自動遞增');
         }
 
         // 產生單一 QR Code（含備援圖片機制）
@@ -584,7 +658,9 @@
             }
 
             const discountLabel = document.getElementById('discount-label-input')?.value || '優惠減免';
-            const discountAmount = Math.max(0, parseInt(document.getElementById('discount-amount-input')?.value) || 0);
+            // 折扣不得大於小計＋車馬費，避免出現折抵金額比總額還高的奇怪收據
+            const rawDiscount = Math.max(0, parseInt(document.getElementById('discount-amount-input')?.value) || 0);
+            const discountAmount = Math.min(rawDiscount, subtotal + travelFee);
 
             const grandTotal = Math.max(0, subtotal + travelFee - discountAmount);
 
@@ -623,6 +699,7 @@
 
             document.getElementById('rcpt-subtotal').innerText = `$${data.subtotal.toLocaleString()}`;
             document.getElementById('rcpt-travel-fee').innerText = `$${data.travelFee.toLocaleString()}`;
+            document.getElementById('rcpt-district-label').innerText = `(${data.districtLabel})`;
             document.getElementById('rcpt-total').innerText = `NT$${data.grandTotal.toLocaleString()}`;
             document.getElementById('item-count-badge').innerText = `已選 ${data.selectedItems.length} 項服務`;
 
@@ -638,21 +715,15 @@
             }
 
             const container = document.getElementById('rcpt-items-container');
-            let html = `
-                <div class="flex justify-between items-start gap-2">
-                    <div>
-                        <div>到府車馬費</div>
-                        <div class="text-[10px] text-slate-500">(${data.districtLabel})</div>
-                    </div>
-                    <span class="font-mono whitespace-nowrap">$${data.travelFee.toLocaleString()}</span>
-                </div>
-            `;
-
+            let html = '';
+            if (data.selectedItems.length === 0) {
+                html = `<div class="text-center text-[10px] text-slate-400 py-1">（尚未勾選服務項目）</div>`;
+            }
             data.selectedItems.forEach(item => {
                 html += `
                     <div class="flex justify-between items-start gap-2">
-                        <span class="leading-tight">${item.name}</span>
-                        <span class="font-mono whitespace-nowrap">$${item.price.toLocaleString()}</span>
+                        <span class="leading-tight min-w-0 break-words">${escHtml(item.name)}</span>
+                        <span class="font-mono whitespace-nowrap shrink-0">${item.price > 0 ? '$' + item.price.toLocaleString() : '現場估價'}</span>
                     </div>
                 `;
             });
@@ -675,13 +746,15 @@
             }
             text += `服務人員：${data.engineer}\n`;
             text += `------------------------------\n`;
-            text += `到府車馬費 (${data.districtLabel})：$${data.travelFee.toLocaleString()}\n`;
+            if (data.selectedItems.length === 0) {
+                text += `（尚未勾選服務項目）\n`;
+            }
             data.selectedItems.forEach(item => {
-                text += `${item.name}：$${item.price.toLocaleString()}\n`;
+                text += `${item.name}：${item.price > 0 ? '$' + item.price.toLocaleString() : '現場估價'}\n`;
             });
             text += `------------------------------\n`;
-            text += `項目小計：$${data.subtotal.toLocaleString()}\n`;
-            text += `到府車馬費：$${data.travelFee.toLocaleString()}\n`;
+            text += `服務小計：$${data.subtotal.toLocaleString()}\n`;
+            text += `到府車馬費 (${data.districtLabel})：$${data.travelFee.toLocaleString()}\n`;
             if (data.discountAmount > 0) {
                 text += `${data.discountLabel}：-$${data.discountAmount.toLocaleString()}\n`;
             }
@@ -701,39 +774,155 @@
             return text;
         }
 
-        // 複製純文字報價明細至剪貼簿
-        function copyDetailedQuote() {
+        // 複製純文字報價明細至剪貼簿（優先 Clipboard API，舊版 execCommand 備援，並如實回報結果）
+        async function copyDetailedQuote() {
             const data = getReceiptData();
             const text = buildPlainTextReceipt(data);
+            let copied = false;
 
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-            } catch (err) {
-                console.error('複製失敗：', err);
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (err) {
+                    console.warn('clipboard API 失敗，改用備援方式', err);
+                }
             }
-            document.body.removeChild(textarea);
 
-            const toast = document.getElementById('toast-message');
-            if (toast) {
-                toast.classList.remove('hidden');
-                setTimeout(() => toast.classList.add('hidden'), 2500);
+            if (!copied) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.left = '-9999px';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    copied = document.execCommand('copy');
+                } catch (err) {
+                    console.error('複製失敗：', err);
+                }
+                document.body.removeChild(textarea);
             }
+
+            showToast(copied ? '明細已成功複製到剪貼簿！' : '複製失敗，請手動選取文字複製', copied ? 'success' : 'error');
         }
 
-        // 匯出一頁式 PDF 收據（直接將收據渲染為單一圖片寫入 jsPDF，杜絕第 2 頁與偏右）
-        function exportReceiptPDF() {
-            const element = document.getElementById('receipt-paper');
+        // 取得 QR Code 的 data URL（優先用本機 canvas，避免外部圖片 CORS 造成截圖失敗）
+        function getQrDataURL() {
+            const canvas = document.querySelector('#qrcode-container canvas');
+            if (canvas && canvas.width) {
+                try { return canvas.toDataURL('image/png'); } catch (err) { /* ignore */ }
+            }
+            const img = document.querySelector('#qrcode-container img');
+            if (img && img.src) {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = img.naturalWidth || 112;
+                    c.height = img.naturalHeight || 112;
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    return c.toDataURL('image/png');
+                } catch (err) {
+                    return img.src;
+                }
+            }
+            return '';
+        }
+
+        // 建立「純內聯樣式」的匯出專用收據：不依賴 Tailwind / Google Fonts / 螢幕斷點
+        // 固定 320px 寬 + 左欄可壓縮、右欄不換行，從根本避免右側文字被裁切
+        function buildExportReceiptHTML(data, qrSrc) {
+            const FONT = "'Noto Sans TC','PingFang TC','Microsoft JhengHei',Arial,sans-serif";
+            const MONO = 'ui-monospace,Menlo,Consolas,monospace';
+            const ROW = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;';
+            const L = 'flex:1 1 auto;min-width:0;word-break:break-word;overflow-wrap:anywhere;';
+            const R = 'flex:0 0 auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;';
+            const DASH = 'border-top:1px dashed #64748b;margin:8px 0;';
+            const DOUBLE = 'border-top:3px double #0f172a;margin:8px 0;';
+
+            const itemsHtml = data.selectedItems.length === 0
+                ? '<div style="font-size:11px;color:#64748b;text-align:center;padding:6px 0;">（尚未勾選服務項目）</div>'
+                : data.selectedItems.map(item => `
+                    <div style="${ROW}font-size:11.5px;line-height:1.35;margin-bottom:5px;">
+                        <span style="${L}color:#0f172a;">${escHtml(item.name)}</span>
+                        <span style="${R}font-family:${MONO};color:#0f172a;">${item.price > 0 ? '$' + item.price.toLocaleString() : '現場估價'}</span>
+                    </div>`).join('');
+
+            const discountHtml = data.discountAmount > 0 ? `
+                <div style="${ROW}font-size:11.5px;font-weight:700;color:#0f172a;margin-top:4px;">
+                    <span style="${L}">${escHtml(data.discountLabel)}</span>
+                    <span style="${R}font-family:${MONO};">-$${data.discountAmount.toLocaleString()}</span>
+                </div>` : '';
+
+            const qrHtml = qrSrc
+                ? `<img src="${qrSrc}" alt="評分 QR Code" style="display:block;width:100px;height:100px;margin:0 auto;" />`
+                : '';
+
+            return `
+            <div style="width:320px;box-sizing:border-box;padding:14px 16px;background:#ffffff;color:#0f172a;font-family:${FONT};font-size:11.5px;line-height:1.4;">
+                <div style="text-align:center;padding-bottom:2px;">
+                    <div style="font-size:16px;font-weight:700;letter-spacing:-0.3px;">Taipei PC Repair</div>
+                    <div style="font-size:14px;font-weight:700;letter-spacing:1px;">台北電腦宅修</div>
+                    <div style="font-size:10px;color:#475569;margin-top:2px;">專業到府維修與技術支援</div>
+                </div>
+                <div style="${DASH}"></div>
+                <div>
+                    <div style="${ROW}margin-bottom:2px;"><span style="${L}color:#475569;">單號：</span><span style="${R}font-weight:700;font-family:${MONO};">${escHtml(data.orderId)}</span></div>
+                    <div style="${ROW}margin-bottom:2px;"><span style="${L}color:#475569;">日期：</span><span style="${R}font-family:${MONO};">${escHtml(data.orderDate)}</span></div>
+                    ${data.customerName ? `<div style="${ROW}margin-bottom:2px;"><span style="${L}color:#475569;">客戶：</span><span style="flex:0 1 auto;max-width:70%;text-align:right;font-weight:700;word-break:break-word;overflow-wrap:anywhere;">${escHtml(data.customerName)}</span></div>` : ''}
+                    <div style="${ROW}"><span style="${L}color:#475569;">服務人員：</span><span style="${R}">${escHtml(data.engineer)}</span></div>
+                </div>
+                <div style="${DASH}"></div>
+                <div style="${ROW}font-size:11.5px;font-weight:700;"><span style="${L}">服務項目</span><span style="${R}">金額</span></div>
+                <div style="${DASH}"></div>
+                <div>${itemsHtml}</div>
+                <div style="${DASH}"></div>
+                <div>
+                    <div style="${ROW}margin-bottom:3px;"><span style="${L}">服務小計</span><span style="${R}font-family:${MONO};">$${data.subtotal.toLocaleString()}</span></div>
+                    <div style="${ROW}">
+                        <span style="${L}">到府車馬費<div style="font-size:9.5px;color:#64748b;">(${escHtml(data.districtLabel)})</div></span>
+                        <span style="${R}font-family:${MONO};">$${data.travelFee.toLocaleString()}</span>
+                    </div>
+                    ${discountHtml}
+                </div>
+                <div style="${DOUBLE}"></div>
+                <div style="${ROW}align-items:baseline;font-size:13px;font-weight:700;padding:2px 0;">
+                    <span style="${L}">實收總金額</span>
+                    <span style="${R}font-size:15px;font-family:${MONO};">NT$${data.grandTotal.toLocaleString()}</span>
+                </div>
+                <div style="${DOUBLE}"></div>
+                <div style="font-size:10.5px;line-height:1.5;color:#1e293b;">
+                    <div style="font-weight:700;text-align:center;font-size:11px;margin-bottom:4px;">【 本單享專屬售後保障 】</div>
+                    <div style="margin-bottom:3px;"><b>1. 7天保固：</b>本次維護享 7 天貼心保固，相同問題免費覆檢。</div>
+                    <div style="margin-bottom:3px;"><b>2. 線上諮詢：</b>選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。</div>
+                    <div><b>3. 舊客優惠：</b>再次預約憑此單號，即享舊客專屬折扣。</div>
+                </div>
+                <div style="${DASH}"></div>
+                <div style="text-align:center;padding:2px 0;">
+                    <div style="font-size:11px;font-weight:700;">★ 邀請您為本次服務評分 ★</div>
+                    <div style="font-size:10px;color:#475569;margin:2px 0 6px;">掃描 QR Code 留下您的寶貴意見</div>
+                    ${qrHtml}
+                </div>
+                <div style="text-align:center;font-size:10.5px;line-height:1.5;color:#1e293b;padding-top:4px;">
+                    <div style="font-weight:700;">感謝您的支持與信任！</div>
+                    <div>選擇您最習慣的通訊軟體聯繫我們</div>
+                    <div>免費獲取線上初步診斷</div>
+                    <div style="font-family:${MONO};font-weight:700;padding-top:2px;">fixtaipei.com</div>
+                </div>
+            </div>`;
+        }
+
+        // 匯出一頁式 58mm 熱敏紙 PDF
+        // 直接用 html2canvas 擷取「固定寬度 + 內聯樣式」的獨立收據，再交給 jsPDF；
+        // 不再經過 html2pdf 的 A4 寬度容器，也不覆寫 x/y/width，徹底消除右側裁切。
+        let lastExportedOrderId = '';
+        async function exportReceiptPDF() {
             const btn = document.getElementById('export-pdf-btn');
             const data = getReceiptData();
             const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-            if (typeof html2pdf === 'undefined') {
+            if (typeof html2canvas === 'undefined' || !(window.jspdf && window.jspdf.jsPDF)) {
+                showToast('PDF 元件未載入，已改用列印視窗，請選擇「儲存為 PDF」', 'error');
                 window.print();
                 return;
             }
@@ -742,156 +931,69 @@
             btn.disabled = true;
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>產生中...</span>`;
 
-            window.scrollTo(0, 0);
+            let tempWrapper = null;
+            try {
+                const qrSrc = getQrDataURL();
 
-            // 使用較寬的像素畫布擷取，再等比例縮放到 58mm PDF。
-            // 避免原本 260px 畫布在 html2canvas 計算字型/小數寬度時裁切右側文字。
-            const captureWidth = 320;
-
-            const clone = element.cloneNode(true);
-            clone.classList.remove('mx-auto', 'rounded-lg', 'shadow-inner', 'w-full', 'max-w-[260px]');
-            clone.style.setProperty('display', 'block', 'important');
-            clone.style.setProperty('margin', '0', 'important');
-            clone.style.setProperty('padding', '16px 18px', 'important');
-            clone.style.setProperty('box-shadow', 'none', 'important');
-            clone.style.setProperty('border-radius', '0', 'important');
-            clone.style.setProperty('width', `${captureWidth}px`, 'important');
-            clone.style.setProperty('min-width', `${captureWidth}px`, 'important');
-            clone.style.setProperty('max-width', `${captureWidth}px`, 'important');
-            clone.style.setProperty('box-sizing', 'border-box', 'important');
-            clone.style.setProperty('overflow', 'visible', 'important');
-            clone.style.setProperty('background', '#ffffff', 'important');
-            clone.style.setProperty('color', '#0f172a', 'important');
-            clone.style.setProperty('font-family', '"Noto Sans TC", "Microsoft JhengHei", sans-serif', 'important');
-
-            // 所有子節點統一盒模型；左右欄位允許縮排/換行，避免右欄被畫布邊界切掉。
-            clone.querySelectorAll('*').forEach(node => {
-                node.style.boxSizing = 'border-box';
-            });
-            clone.querySelectorAll('.flex.justify-between').forEach(row => {
-                row.style.setProperty('display', 'flex', 'important');
-                row.style.setProperty('width', '100%', 'important');
-                row.style.setProperty('max-width', '100%', 'important');
-                row.style.setProperty('gap', '8px', 'important');
-                row.style.setProperty('justify-content', 'space-between', 'important');
-                row.style.setProperty('align-items', 'flex-start', 'important');
-                row.style.setProperty('overflow', 'visible', 'important');
-                row.querySelectorAll(':scope > span:last-child').forEach(value => {
-                    value.style.setProperty('min-width', '0', 'important');
-                    value.style.setProperty('max-width', '72%', 'important');
-                    value.style.setProperty('text-align', 'right', 'important');
-                    value.style.setProperty('white-space', 'normal', 'important');
-                    value.style.setProperty('overflow-wrap', 'anywhere', 'important');
+                // 4px 白邊緩衝，避免最右側像素被抗鋸齒或捲軸吃掉
+                tempWrapper = document.createElement('div');
+                Object.assign(tempWrapper.style, {
+                    position: 'fixed', left: '0', top: '0', zIndex: '-9999',
+                    width: '328px', padding: '4px', margin: '0',
+                    boxSizing: 'border-box', background: '#ffffff',
+                    overflow: 'visible', pointerEvents: 'none'
                 });
-            });
+                const cardHolder = document.createElement('div');
+                cardHolder.innerHTML = buildExportReceiptHTML(data, qrSrc);
+                tempWrapper.appendChild(cardHolder.firstElementChild);
+                document.body.appendChild(tempWrapper);
 
-            const origCanvas = element.querySelector('#qrcode-container canvas');
-            const origQrImg = element.querySelector('#qrcode-container img');
-            const cloneQrContainer = clone.querySelector('#qrcode-container');
-            if (cloneQrContainer) {
-                cloneQrContainer.innerHTML = '';
-                cloneQrContainer.style.width = '104px';
-                cloneQrContainer.style.height = '104px';
-                cloneQrContainer.style.margin = '0 auto';
-                const qrImg = document.createElement('img');
-                if (origCanvas) {
-                    qrImg.src = origCanvas.toDataURL('image/png');
-                } else if (origQrImg && origQrImg.src) {
-                    qrImg.src = origQrImg.src;
+                // 等待字型就緒（最多 2 秒），避免中文字寬度在截圖時變動
+                await Promise.race([
+                    document.fonts ? document.fonts.ready : Promise.resolve(),
+                    new Promise(resolve => setTimeout(resolve, 2000))
+                ]);
+
+                const rect = tempWrapper.getBoundingClientRect();
+                const canvas = await html2canvas(tempWrapper, {
+                    scale: isMobile ? 2 : 3,
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: false,
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: Math.max(1024, document.documentElement.clientWidth || 1024),
+                    windowHeight: Math.max(1024, Math.ceil(rect.height) + 120)
+                    // 刻意不傳 x / y / width / height：讓 html2canvas 以元素自身邊界完整擷取
+                });
+
+                const pdfWidthMm = 58;
+                const pdfHeightMm = (canvas.height / canvas.width) * pdfWidthMm;
+                const pdf = new window.jspdf.jsPDF({
+                    unit: 'mm',
+                    format: [pdfWidthMm, pdfHeightMm],
+                    orientation: 'portrait',
+                    compress: true
+                });
+                pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, pdfWidthMm, pdfHeightMm, undefined, 'FAST');
+                pdf.save(`TaipeiPCRepair_${sanitizeFilename(data.orderId)}.pdf`);
+
+                // 匯出成功後先佔用本張單號，下次開新單自動遞增（重複匯出不跳號）
+                if (data.orderId !== lastExportedOrderId) {
+                    getNextOrderId(true);
+                    lastExportedOrderId = data.orderId;
                 }
-                qrImg.style.width = '104px';
-                qrImg.style.height = '104px';
-                qrImg.style.maxWidth = '104px';
-                qrImg.style.maxHeight = '104px';
-                qrImg.style.display = 'block';
-                qrImg.style.margin = '0 auto';
-                cloneQrContainer.appendChild(qrImg);
+                showToast('PDF 收據已成功匯出！');
+            } catch (err) {
+                console.error('PDF 匯出失敗：', err);
+                showToast('PDF 匯出失敗，請改用「列印收據」儲存為 PDF。', 'error');
+            } finally {
+                if (tempWrapper && tempWrapper.parentNode) {
+                    tempWrapper.parentNode.removeChild(tempWrapper);
+                }
+                btn.disabled = false;
+                btn.innerHTML = originalText;
             }
-
-            const tempWrapper = document.createElement('div');
-            tempWrapper.style.position = 'fixed';
-            tempWrapper.style.left = '0';
-            tempWrapper.style.top = '0';
-            tempWrapper.style.width = `${captureWidth}px`;
-            tempWrapper.style.zIndex = '-9999';
-            tempWrapper.style.background = '#ffffff';
-            tempWrapper.style.margin = '0';
-            tempWrapper.style.padding = '0';
-            tempWrapper.style.overflow = 'visible';
-            tempWrapper.appendChild(clone);
-            document.body.appendChild(tempWrapper);
-
-            const h2cOpt = {
-                scale: isMobile ? 2 : 3,
-                useCORS: true,
-                x: 0,
-                y: 0,
-                scrollX: 0,
-                scrollY: 0,
-                width: captureWidth,
-                height: clone.scrollHeight,
-                windowWidth: captureWidth,
-                backgroundColor: '#ffffff'
-            };
-
-            requestAnimationFrame(() => {
-                html2pdf()
-                    .set({ html2canvas: h2cOpt })
-                    .from(clone)
-                    .toCanvas()
-                    .get('canvas')
-                    .then(canvas => {
-                        const pdfWidthMm = 58;
-                        const pdfHeightMm = Math.max(40, (canvas.height / canvas.width) * pdfWidthMm);
-                        const imgData = canvas.toDataURL('image/jpeg', 0.98);
-                        const jsPDFConstructor =
-                            (window.jspdf && window.jspdf.jsPDF) ||
-                            window.jsPDF ||
-                            (html2pdf.Worker && html2pdf.Worker.prototype.jsPDF);
-
-                        if (typeof jsPDFConstructor === 'function') {
-                            const pdf = new jsPDFConstructor({
-                                unit: 'mm',
-                                format: [pdfWidthMm, pdfHeightMm],
-                                orientation: 'portrait'
-                            });
-                            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidthMm, pdfHeightMm);
-                            pdf.save(`TaipeiPCRepair_${data.orderId}.pdf`);
-                            return;
-                        }
-
-                        // 備援：若全域 jsPDF 建構式未暴露，改走 html2pdf 單頁輸出
-                        return html2pdf()
-                            .set({
-                                margin: 0,
-                                filename: `TaipeiPCRepair_${data.orderId}.pdf`,
-                                image: { type: 'jpeg', quality: 0.98 },
-                                html2canvas: h2cOpt,
-                                jsPDF: { unit: 'mm', format: [pdfWidthMm, pdfHeightMm], orientation: 'portrait' }
-                            })
-                            .from(clone)
-                            .save();
-                    })
-                    .catch(err => {
-                        console.error('PDF 匯出失敗：', err);
-                        const toast = document.getElementById('toast-message');
-                        if (toast) {
-                            toast.className = 'no-print text-center text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 py-2 rounded-lg transition-all';
-                            toast.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> PDF 匯出失敗，請改用「列印收據」儲存為 PDF。';
-                            setTimeout(() => {
-                                toast.className = 'no-print hidden text-center text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 py-2 rounded-lg transition-all';
-                                toast.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> 明細已成功複製到剪貼簿！';
-                            }, 3500);
-                        }
-                    })
-                    .finally(() => {
-                        if (tempWrapper.parentNode) {
-                            document.body.removeChild(tempWrapper);
-                        }
-                        btn.disabled = false;
-                        btn.innerHTML = originalText;
-                    });
-            });
         }
 
         // 重置勾選與優惠
