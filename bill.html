@@ -747,28 +747,41 @@
             const captureWidth = 260;
 
             const clone = element.cloneNode(true);
-            clone.classList.remove('mx-auto', 'rounded-lg', 'shadow-inner');
+            clone.classList.remove('mx-auto', 'rounded-lg', 'shadow-inner', 'w-full', 'max-w-[260px]');
             clone.style.margin = '0';
-            clone.style.padding = '14px 12px';
+            clone.style.padding = '12px 10px';
             clone.style.boxShadow = 'none';
             clone.style.borderRadius = '0';
             clone.style.width = `${captureWidth}px`;
+            clone.style.minWidth = `${captureWidth}px`;
             clone.style.maxWidth = `${captureWidth}px`;
             clone.style.boxSizing = 'border-box';
+            clone.style.overflow = 'hidden';
+
+            // 修正 flex 行在複製節點中可能溢出右側的問題
+            clone.querySelectorAll('.flex.justify-between').forEach(row => {
+                row.style.width = '100%';
+                row.style.boxSizing = 'border-box';
+            });
 
             const origCanvas = element.querySelector('#qrcode-container canvas');
             const origQrImg = element.querySelector('#qrcode-container img');
             const cloneQrContainer = clone.querySelector('#qrcode-container');
             if (cloneQrContainer) {
                 cloneQrContainer.innerHTML = '';
+                cloneQrContainer.style.width = '104px';
+                cloneQrContainer.style.height = '104px';
+                cloneQrContainer.style.margin = '0 auto';
                 const qrImg = document.createElement('img');
                 if (origCanvas) {
                     qrImg.src = origCanvas.toDataURL('image/png');
                 } else if (origQrImg && origQrImg.src) {
                     qrImg.src = origQrImg.src;
                 }
-                qrImg.style.width = '112px';
-                qrImg.style.height = '112px';
+                qrImg.style.width = '104px';
+                qrImg.style.height = '104px';
+                qrImg.style.maxWidth = '104px';
+                qrImg.style.maxHeight = '104px';
                 qrImg.style.display = 'block';
                 qrImg.style.margin = '0 auto';
                 cloneQrContainer.appendChild(qrImg);
@@ -783,7 +796,7 @@
             tempWrapper.style.background = '#ffffff';
             tempWrapper.style.margin = '0';
             tempWrapper.style.padding = '0';
-            tempWrapper.style.overflow = 'hidden';
+            tempWrapper.style.overflow = 'visible';
             tempWrapper.appendChild(clone);
             document.body.appendChild(tempWrapper);
 
@@ -795,7 +808,8 @@
                 scrollX: 0,
                 scrollY: 0,
                 width: captureWidth,
-                windowWidth: captureWidth,
+                height: clone.scrollHeight,
+                windowWidth: document.documentElement.clientWidth || captureWidth,
                 backgroundColor: '#ffffff'
             };
 
@@ -807,7 +821,7 @@
                     .get('canvas')
                     .then(canvas => {
                         const pdfWidthMm = 58;
-                        const pdfHeightMm = (canvas.height / canvas.width) * pdfWidthMm;
+                        const pdfHeightMm = Math.max(40, (canvas.height / canvas.width) * pdfWidthMm);
                         const imgData = canvas.toDataURL('image/jpeg', 0.98);
                         const jsPDFConstructor =
                             (window.jspdf && window.jspdf.jsPDF) ||
