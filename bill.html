@@ -44,11 +44,11 @@
         }
         /* 熱敏紙虛線與雙線分隔樣式 */
         .receipt-divider {
-            border-top: 1px dashed #334155;
+            border-top: 1px dashed #64748b;
             margin: 8px 0;
         }
         .receipt-divider-double {
-            border-top: 2px double #0f172a;
+            border-top: 3px double #0f172a;
             margin: 8px 0;
         }
         /* 強制 QR Code 容器置中且僅顯示單一節點 */
@@ -136,15 +136,15 @@
 <body class="min-h-screen flex flex-col justify-between selection:bg-brand-500 selection:text-white">
 
     <!-- 頂部導覽列 -->
-    <header class="no-print border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50">
+    <header class="no-print border-b border-slate-800 bg-slate-900/85 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <div class="flex items-center space-x-3">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
                     <i class="fa-solid fa-receipt text-white text-lg"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-base sm:text-lg text-white leading-tight">Taipei PC Repair 台北電腦宅修</h1>
-                    <p class="text-xs text-slate-400">56mm 收據與報價明細產生器</p>
+                    <h1 class="font-bold text-base sm:text-lg text-white leading-tight tracking-tight">Taipei PC Repair 台北電腦宅修</h1>
+                    <p class="text-xs text-slate-400">56mm 熱敏紙收據與報價明細產生器</p>
                 </div>
             </div>
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -163,26 +163,30 @@
                 <!-- 1. 收據基本資訊 -->
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
                     <div class="flex items-center space-x-3 mb-4">
-                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center">
+                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
                             <i class="fa-solid fa-file-invoice"></i>
                         </div>
                         <div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <h2 class="text-base sm:text-lg font-semibold text-white">1. 收據基本資訊</h2>
+                            <p class="text-xs text-slate-400">單號與時間預設自動帶入，可依現場需求修改</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="order-id-input" class="block text-xs font-medium text-slate-300 mb-1.5">憑證單號</label>
-                            <input type="text" id="order-id-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <input type="text" id="order-id-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                         </div>
                         <div>
                             <label for="order-date-input" class="block text-xs font-medium text-slate-300 mb-1.5">日期時間</label>
-                            <input type="text" id="order-date-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <input type="text" id="order-date-input" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                         </div>
                         <div>
-                            <label for="customer-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">客戶名稱 (選填)</label>
-                            <input type="text" id="customer-name-input" placeholder="如：王先生 / 公司抬頭" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <label for="customer-name-input" class="block text-xs font-medium text-slate-300 mb-1.5">客戶名稱 <span class="text-slate-500">(選填)</span></label>
+                            <input type="text" id="customer-name-input" placeholder="例：王先生 / 公司抬頭" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                         </div>
                         <div>
                             <label for="engineer-input" class="block text-xs font-medium text-slate-300 mb-1.5">服務人員</label>
-                            <input type="text" id="engineer-input" value="陳工程師" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <input type="text" id="engineer-input" value="陳工程師" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                         </div>
                     </div>
                 </div>
@@ -190,18 +194,18 @@
                 <!-- 2. 到府服務區域與車馬費 -->
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
                     <div class="flex items-center space-x-3 mb-4">
-                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center">
+                        <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
                             <i class="fa-solid fa-location-dot"></i>
                         </div>
                         <div>
                             <h2 class="text-base sm:text-lg font-semibold text-white">2. 到府服務區域與車馬費</h2>
-                            <p class="text-xs text-slate-400">選擇區域後自動帶入車馬費，亦可手動微調</p>
+                            <p class="text-xs text-slate-400">選擇區域後自動帶入車馬費，亦可手動微調金額</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="district-select" class="block text-xs font-medium text-slate-300 mb-1.5">選擇服務區域 (台北市 / 新北市)</label>
-                            <select id="district-select" onchange="handleDistrictChange()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 outline-none">
+                            <label for="district-select" class="block text-xs font-medium text-slate-300 mb-1.5">服務區域 (台北市 / 新北市)</label>
+                            <select id="district-select" onchange="handleDistrictChange()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                                 <option value="300" data-label="台北市-市中心" selected>台北市 - 市中心 (中正/大安/信義/中山/松山/大同) - $300</option>
                                 <option value="400" data-label="台北市-次外圍">台北市 - 次外圍 (內湖/南港/士林/文山) - $400</option>
                                 <option value="500" data-label="台北市-蛋白區">台北市 - 蛋白區 (北投) - $500</option>
@@ -214,8 +218,8 @@
                         <div>
                             <label for="travel-fee-input" class="block text-xs font-medium text-slate-300 mb-1.5">到府車馬費 (NT$)</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-sm">$</span>
-                                <input type="number" id="travel-fee-input" value="300" min="0" step="50" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3.5 py-2.5 text-sm text-white font-semibold focus:ring-2 focus:ring-brand-500 outline-none">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 text-sm">$</span>
+                                <input type="number" id="travel-fee-input" value="300" min="0" step="50" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-8 pr-3.5 py-2.5 text-sm text-white font-semibold font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                             </div>
                         </div>
                     </div>
@@ -225,15 +229,15 @@
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center space-x-3">
-                            <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-500 flex items-center justify-center">
+                            <div class="w-8 h-8 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center">
                                 <i class="fa-solid fa-list-check"></i>
                             </div>
                             <div>
                                 <h2 class="text-base sm:text-lg font-semibold text-white">3. 標準維修與技術服務項目</h2>
-                                <p class="text-xs text-slate-400">點擊勾選服務項目（可多選）</p>
+                                <p class="text-xs text-slate-400">勾選本次提供的服務項目（可複選）</p>
                             </div>
                         </div>
-                        <button type="button" onclick="clearAllSelections()" class="text-xs text-slate-400 hover:text-rose-400 transition-colors p-2">
+                        <button type="button" onclick="clearAllSelections()" class="text-xs text-slate-400 hover:text-rose-400 transition-colors px-2.5 py-1.5 rounded-lg hover:bg-slate-800">
                             <i class="fa-solid fa-rotate-left mr-1"></i> 重置勾選
                         </button>
                     </div>
@@ -249,7 +253,7 @@
                             <i class="fa-solid fa-database"></i>
                         </div>
                         <div>
-                            <h2 class="text-base sm:text-lg font-semibold text-white">4. 特殊救援項目 (選填)</h2>
+                            <h2 class="text-base sm:text-lg font-semibold text-white">4. 特殊救援項目 <span class="text-xs font-normal text-slate-500">(選填)</span></h2>
                             <p class="text-xs text-slate-400">硬碟或儲存裝置數據資料救援</p>
                         </div>
                     </div>
@@ -260,13 +264,13 @@
                                 <label for="item-data-recovery-check" class="text-sm font-medium text-white cursor-pointer hover:text-amber-300 transition-colors">
                                     硬碟資料救援
                                 </label>
-                                <p class="text-xs text-slate-400 mt-0.5">邏輯損壞/誤刪除/硬體故障救援（現場檢測後確認最終報價）</p>
+                                <p class="text-xs text-slate-400 mt-0.5">邏輯損壞／誤刪除／硬體故障救援（現場檢測後確認報價）</p>
                             </div>
                         </div>
                         <div class="w-full sm:w-40 flex-shrink-0">
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">NT$</span>
-                                <input type="number" id="item-data-recovery-price" placeholder="輸入金額" min="0" step="100" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-11 pr-3 py-2 text-sm text-right text-amber-400 font-semibold focus:ring-2 focus:ring-amber-500 outline-none">
+                                <input type="number" id="item-data-recovery-price" placeholder="輸入金額" min="0" step="100" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-11 pr-3 py-2 text-sm text-right text-amber-400 font-semibold font-mono focus:ring-2 focus:ring-amber-500 outline-none">
                             </div>
                         </div>
                     </div>
@@ -279,8 +283,8 @@
                             <i class="fa-solid fa-tag"></i>
                         </div>
                         <div>
-                            <h2 class="text-base sm:text-lg font-semibold text-white">5. 優惠減免 (選填)</h2>
-                            <p class="text-xs text-slate-400">可套用舊客折扣、多項合併優惠或自訂減免金額</p>
+                            <h2 class="text-base sm:text-lg font-semibold text-white">5. 優惠減免 <span class="text-xs font-normal text-slate-500">(選填)</span></h2>
+                            <p class="text-xs text-slate-400">可套用舊客折扣、多項合併優惠或自訂折抵金額</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -297,7 +301,7 @@
                             <label for="discount-amount-input" class="block text-xs font-medium text-slate-300 mb-1.5">減免金額 (NT$)</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-sm">- $</span>
-                                <input type="number" id="discount-amount-input" value="0" min="0" step="50" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-emerald-400 font-semibold focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <input type="number" id="discount-amount-input" value="0" min="0" step="50" oninput="updateReceipt()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-emerald-400 font-semibold font-mono focus:ring-2 focus:ring-emerald-500 outline-none">
                             </div>
                         </div>
                     </div>
@@ -308,12 +312,12 @@
             <!-- 右側：56mm 熱敏紙收據即時預覽與操作區 -->
             <div class="lg:col-span-5">
                 <div id="receipt-preview-wrapper" class="sticky top-20 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5">
-                    
+
                     <div class="no-print flex items-center justify-between border-b border-slate-800 pb-3">
                         <h3 class="text-base font-bold text-white flex items-center">
-                            <i class="fa-solid fa-print text-brand-500 mr-2"></i> 56mm 收據預覽
+                            <i class="fa-solid fa-print text-brand-400 mr-2"></i> 56mm 收據預覽
                         </h3>
-                        <span id="item-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-500/20 text-brand-400 border border-brand-500/30">
+                        <span id="item-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-500/20 text-brand-300 border border-brand-500/30">
                             已選 0 項服務
                         </span>
                     </div>
@@ -323,7 +327,7 @@
                         <!-- 店名抬頭 -->
                         <div class="text-center pb-1">
                             <div class="font-bold text-[15px] tracking-tight text-slate-900">Taipei PC Repair</div>
-                            <div class="font-bold text-[14px] text-slate-900">台北電腦宅修</div>
+                            <div class="font-bold text-[14px] tracking-wide text-slate-900">台北電腦宅修</div>
                             <div class="text-[10px] text-slate-600 mt-0.5">專業到府維修與技術支援</div>
                         </div>
 
@@ -331,29 +335,29 @@
 
                         <!-- 單據基本資訊 -->
                         <div class="space-y-0.5 text-[11px] text-slate-800">
-                            <div class="flex justify-between">
-                                <span>單號：</span>
-                                <span id="rcpt-order-id" class="font-mono font-semibold"></span>
+                            <div class="flex justify-between gap-2">
+                                <span class="text-slate-600 shrink-0">單號：</span>
+                                <span id="rcpt-order-id" class="font-mono font-semibold text-right"></span>
                             </div>
-                            <div class="flex justify-between">
-                                <span>日期：</span>
-                                <span id="rcpt-date" class="font-mono"></span>
+                            <div class="flex justify-between gap-2">
+                                <span class="text-slate-600 shrink-0">日期：</span>
+                                <span id="rcpt-date" class="font-mono text-right"></span>
                             </div>
-                            <div id="rcpt-customer-row" class="hidden flex justify-between">
-                                <span>客戶：</span>
-                                <span id="rcpt-customer-name" class="font-semibold"></span>
+                            <div id="rcpt-customer-row" class="hidden flex justify-between gap-2">
+                                <span class="text-slate-600 shrink-0">客戶：</span>
+                                <span id="rcpt-customer-name" class="font-semibold text-right break-all"></span>
                             </div>
-                            <div class="flex justify-between">
-                                <span>服務人員：</span>
-                                <span id="rcpt-engineer">陳工程師</span>
+                            <div class="flex justify-between gap-2">
+                                <span class="text-slate-600 shrink-0">服務人員：</span>
+                                <span id="rcpt-engineer" class="text-right">陳工程師</span>
                             </div>
                         </div>
 
                         <div class="receipt-divider"></div>
 
                         <!-- 項目表頭 -->
-                        <div class="flex justify-between font-bold text-[11px] text-slate-900 pb-0.5">
-                            <span>項目</span>
+                        <div class="flex justify-between font-bold text-[11px] text-slate-900">
+                            <span>服務項目</span>
                             <span>金額</span>
                         </div>
                         <div class="receipt-divider"></div>
@@ -364,17 +368,17 @@
                         <div class="receipt-divider"></div>
 
                         <!-- 小計與總計 -->
-                        <div class="space-y-1 text-[11px]">
+                        <div class="space-y-1 text-[11px] text-slate-800">
                             <div class="flex justify-between">
-                                <span>項目小計：</span>
+                                <span>項目小計</span>
                                 <span id="rcpt-subtotal" class="font-mono">$0</span>
                             </div>
                             <div class="flex justify-between">
-                                <span>到府車馬費：</span>
+                                <span>到府車馬費</span>
                                 <span id="rcpt-travel-fee" class="font-mono">$300</span>
                             </div>
-                            <div id="rcpt-discount-row" class="hidden flex justify-between font-bold">
-                                <span id="rcpt-discount-label">優惠減免：</span>
+                            <div id="rcpt-discount-row" class="hidden flex justify-between font-bold text-slate-900">
+                                <span id="rcpt-discount-label">優惠減免</span>
                                 <span id="rcpt-discount-amount" class="font-mono">-$0</span>
                             </div>
                         </div>
@@ -382,18 +386,18 @@
                         <div class="receipt-divider-double"></div>
 
                         <div class="flex justify-between items-baseline font-bold text-[13px] text-slate-900 py-0.5">
-                            <span>實收總金額：</span>
+                            <span>實收總金額</span>
                             <span id="rcpt-total" class="font-mono text-[15px]">NT$300</span>
                         </div>
 
                         <div class="receipt-divider-double"></div>
 
                         <!-- 售後保障備註 -->
-                        <div class="text-[10.5px] text-slate-800 space-y-1.5 pt-1">
+                        <div class="text-[10.5px] text-slate-800 space-y-1.5 pt-1 leading-relaxed">
                             <div class="font-bold text-center text-[11px] text-slate-900">【 本單享專屬售後保障 】</div>
-                            <div><span class="font-bold">1. 7天保固：</span>本次服務享 7 天貼心保固，相同問題免費覆檢處理。</div>
-                            <div><span class="font-bold">2. 線上諮詢：</span>選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。</div>
-                            <div><span class="font-bold">3. 舊客優惠：</span>再次預約憑此憑證單號，即享舊客專屬折扣優惠。</div>
+                            <div><span class="font-bold text-slate-900">1. 7天保固：</span>本次維護享 7 天貼心保固，相同問題免費覆檢。</div>
+                            <div><span class="font-bold text-slate-900">2. 線上諮詢：</span>選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。</div>
+                            <div><span class="font-bold text-slate-900">3. 舊客優惠：</span>再次預約憑此單號，即享舊客專屬折扣。</div>
                         </div>
 
                         <div class="receipt-divider"></div>
@@ -401,15 +405,15 @@
                         <!-- 滿意度評分與單一 QR Code 區塊 -->
                         <div class="text-center pt-1 pb-1">
                             <div class="font-bold text-[11px] text-slate-900">★ 邀請您為本次服務評分 ★</div>
-                            <div class="text-[10px] text-slate-600 mb-2">掃描下方 QR Code 留下您的寶貴意見</div>
+                            <div class="text-[10px] text-slate-600 mb-2">掃描 QR Code 留下您的寶貴意見</div>
                             <div id="qrcode-container"></div>
                         </div>
 
-                        <div class="text-center text-[10.5px] text-slate-800 space-y-0.5 pt-1">
-                            <div class="font-bold text-slate-900">感謝您的支持！</div>
-                            <div>選擇您最習慣的通訊軟體與我們聯繫</div>
-                            <div>獲取免費線上初步診斷</div>
-                            <div class="font-mono font-semibold text-slate-900 pt-0.5">fixtaipei.com</div>
+                        <div class="text-center text-[10.5px] text-slate-800 space-y-0.5 pt-1 leading-relaxed">
+                            <div class="font-bold text-slate-900">感謝您的支持與信任！</div>
+                            <div>選擇您最習慣的通訊軟體聯繫我們</div>
+                            <div>免費獲取線上初步診斷</div>
+                            <div class="font-mono font-bold text-slate-900 pt-0.5">fixtaipei.com</div>
                         </div>
                     </div>
 
@@ -502,7 +506,6 @@
                         colorLight: '#ffffff',
                         correctLevel: QRCode.CorrectLevel.M
                     });
-                    // 確保容器內嚴格只有 1 個節點
                     while (container.children.length > 1) {
                         container.removeChild(container.lastChild);
                     }
@@ -512,7 +515,6 @@
                 console.warn('QRCode.js 產生失敗，切換備援圖片', err);
             }
 
-            // 備援 QR Code 圖片
             const img = document.createElement('img');
             img.src = `https://api.qrserver.com/v1/create-qr-code/?size=112x112&data=${encodeURIComponent(RATE_URL)}`;
             img.alt = '服務滿意度評分 QR Code';
@@ -531,7 +533,7 @@
                     <label for="${item.id}" class="flex-1 cursor-pointer select-none">
                         <div class="flex justify-between items-start gap-2">
                             <span class="text-sm font-medium text-slate-200 group-hover:text-brand-300 transition-colors leading-snug">${item.name}</span>
-                            <span class="text-xs font-bold text-brand-400 whitespace-nowrap">NT$ ${item.price.toLocaleString()}</span>
+                            <span class="text-xs font-bold font-mono text-brand-400 whitespace-nowrap">NT$ ${item.price.toLocaleString()}</span>
                         </div>
                         <p class="text-[11px] text-slate-400 mt-0.5">${item.desc}</p>
                     </label>
@@ -618,6 +620,7 @@
                     customerRow.classList.add('hidden');
                 }
             }
+
             document.getElementById('rcpt-subtotal').innerText = `$${data.subtotal.toLocaleString()}`;
             document.getElementById('rcpt-travel-fee').innerText = `$${data.travelFee.toLocaleString()}`;
             document.getElementById('rcpt-total').innerText = `NT$${data.grandTotal.toLocaleString()}`;
@@ -627,7 +630,7 @@
             if (discountRow) {
                 if (data.discountAmount > 0) {
                     discountRow.classList.remove('hidden');
-                    document.getElementById('rcpt-discount-label').innerText = `${data.discountLabel}：`;
+                    document.getElementById('rcpt-discount-label').innerText = data.discountLabel;
                     document.getElementById('rcpt-discount-amount').innerText = `-$${data.discountAmount.toLocaleString()}`;
                 } else {
                     discountRow.classList.add('hidden');
@@ -655,7 +658,6 @@
             });
             container.innerHTML = html;
 
-            // 更新 LINE 分享連結
             const plainText = buildPlainTextReceipt(data);
             document.getElementById('line-share-btn').href = `https://line.me/R/msg/text/?${encodeURIComponent(plainText)}`;
         }
@@ -687,19 +689,19 @@
             text += `實收總金額：NT$${data.grandTotal.toLocaleString()}\n`;
             text += `==============================\n\n`;
             text += `【 本單享專屬售後保障 】\n`;
-            text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
+            text += `1. 7天保固：本次維護享 7 天貼心保固，相同問題免費覆檢。\n`;
             text += `2. 線上諮詢：選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。\n`;
-            text += `3. 舊客優惠：再次預約憑此憑證單號，即享舊客專屬折扣優惠。\n\n`;
+            text += `3. 舊客優惠：再次預約憑此單號，即享舊客專屬折扣。\n\n`;
             text += `邀請您為本次服務滿意度評分：\n`;
             text += `${RATE_URL}\n\n`;
-            text += `感謝您的支持！\n`;
-            text += `選擇您最習慣的通訊軟體與我們聯繫\n`;
-            text += `獲取免費線上初步診斷\n`;
+            text += `感謝您的支持與信任！\n`;
+            text += `選擇您最習慣的通訊軟體聯繫我們\n`;
+            text += `免費獲取線上初步診斷\n`;
             text += `fixtaipei.com`;
             return text;
         }
 
-        // 複製純文字報價明細至剪貼簿（使用相容 iFrame 的 document.execCommand）
+        // 複製純文字報價明細至剪貼簿
         function copyDetailedQuote() {
             const data = getReceiptData();
             const text = buildPlainTextReceipt(data);
@@ -724,7 +726,7 @@
             }
         }
 
-        // 匯出一頁式 PDF 收據（直接將收據渲染為單一圖片寫入 jsPDF，徹底杜絕第 2 頁與偏右）
+        // 匯出一頁式 PDF 收據（直接將收據渲染為單一圖片寫入 jsPDF，杜絕第 2 頁與偏右）
         function exportReceiptPDF() {
             const element = document.getElementById('receipt-paper');
             const btn = document.getElementById('export-pdf-btn');
@@ -744,7 +746,6 @@
 
             const captureWidth = 260;
 
-            // 建立一個靠左上對齊的複製節點，移除 mx-auto 與陰影，徹底消除水平偏移
             const clone = element.cloneNode(true);
             clone.classList.remove('mx-auto', 'rounded-lg', 'shadow-inner');
             clone.style.margin = '0';
@@ -755,7 +756,6 @@
             clone.style.maxWidth = `${captureWidth}px`;
             clone.style.boxSizing = 'border-box';
 
-            // 若原本的 QR Code 是 canvas，cloneNode 不會複製像素，轉成 img 帶入
             const origCanvas = element.querySelector('#qrcode-container canvas');
             const cloneQrContainer = clone.querySelector('#qrcode-container');
             if (origCanvas && cloneQrContainer) {
