@@ -757,11 +757,16 @@
             clone.style.boxSizing = 'border-box';
 
             const origCanvas = element.querySelector('#qrcode-container canvas');
+            const origQrImg = element.querySelector('#qrcode-container img');
             const cloneQrContainer = clone.querySelector('#qrcode-container');
-            if (origCanvas && cloneQrContainer) {
+            if (cloneQrContainer) {
                 cloneQrContainer.innerHTML = '';
                 const qrImg = document.createElement('img');
-                qrImg.src = origCanvas.toDataURL('image/png');
+                if (origCanvas) {
+                    qrImg.src = origCanvas.toDataURL('image/png');
+                } else if (origQrImg && origQrImg.src) {
+                    qrImg.src = origQrImg.src;
+                }
                 qrImg.style.width = '112px';
                 qrImg.style.height = '112px';
                 qrImg.style.display = 'block';
@@ -804,16 +809,46 @@
                         const pdfWidthMm = 58;
                         const pdfHeightMm = (canvas.height / canvas.width) * pdfWidthMm;
                         const imgData = canvas.toDataURL('image/jpeg', 0.98);
-                        const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
-                        const pdf = new jsPDFConstructor({
-                            unit: 'mm',
-                            format: [pdfWidthMm, pdfHeightMm],
-                            orientation: 'portrait'
-                        });
-                        pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidthMm, pdfHeightMm);
-                        pdf.save(`TaipeiPCRepair_${data.orderId}.pdf`);
+                        const jsPDFConstructor =
+                            (window.jspdf && window.jspdf.jsPDF) ||
+                            window.jsPDF ||
+                            (html2pdf.Worker && html2pdf.Worker.prototype.jsPDF);
+
+                        if (typeof jsPDFConstructor === 'function') {
+                            const pdf = new jsPDFConstructor({
+                                unit: 'mm',
+                                format: [pdfWidthMm, pdfHeightMm],
+                                orientation: 'portrait'
+                            });
+                            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidthMm, pdfHeightMm);
+                            pdf.save(`TaipeiPCRepair_${data.orderId}.pdf`);
+                            return;
+                        }
+
+                        // 備援：若全域 jsPDF 建構式未暴露，改走 html2pdf 單頁輸出
+                        return html2pdf()
+                            .set({
+                                margin: 0,
+                                filename: `TaipeiPCRepair_${data.orderId}.pdf`,
+                                image: { type: 'jpeg', quality: 0.98 },
+                                html2canvas: h2cOpt,
+                                jsPDF: { unit: 'mm', format: [pdfWidthMm, pdfHeightMm], orientation: 'portrait' }
+                            })
+                            .from(clone)
+                            .save();
                     })
-                    .catch(err => console.error('PDF 匯出失敗：', err))
+                    .catch(err => {
+                        console.error('PDF 匯出失敗：', err);
+                        const toast = document.getElementById('toast-message');
+                        if (toast) {
+                            toast.className = 'no-print text-center text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 py-2 rounded-lg transition-all';
+                            toast.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i> PDF 匯出失敗，請改用「列印收據」儲存為 PDF。';
+                            setTimeout(() => {
+                                toast.className = 'no-print hidden text-center text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 py-2 rounded-lg transition-all';
+                                toast.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> 明細已成功複製到剪貼簿！';
+                            }, 3500);
+                        }
+                    })
                     .finally(() => {
                         if (tempWrapper.parentNode) {
                             document.body.removeChild(tempWrapper);
