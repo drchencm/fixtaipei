@@ -744,24 +744,45 @@
 
             window.scrollTo(0, 0);
 
-            const captureWidth = 260;
+            // 使用較寬的像素畫布擷取，再等比例縮放到 58mm PDF。
+            // 避免原本 260px 畫布在 html2canvas 計算字型/小數寬度時裁切右側文字。
+            const captureWidth = 320;
 
             const clone = element.cloneNode(true);
             clone.classList.remove('mx-auto', 'rounded-lg', 'shadow-inner', 'w-full', 'max-w-[260px]');
-            clone.style.margin = '0';
-            clone.style.padding = '12px 10px';
-            clone.style.boxShadow = 'none';
-            clone.style.borderRadius = '0';
-            clone.style.width = `${captureWidth}px`;
-            clone.style.minWidth = `${captureWidth}px`;
-            clone.style.maxWidth = `${captureWidth}px`;
-            clone.style.boxSizing = 'border-box';
-            clone.style.overflow = 'hidden';
+            clone.style.setProperty('display', 'block', 'important');
+            clone.style.setProperty('margin', '0', 'important');
+            clone.style.setProperty('padding', '16px 18px', 'important');
+            clone.style.setProperty('box-shadow', 'none', 'important');
+            clone.style.setProperty('border-radius', '0', 'important');
+            clone.style.setProperty('width', `${captureWidth}px`, 'important');
+            clone.style.setProperty('min-width', `${captureWidth}px`, 'important');
+            clone.style.setProperty('max-width', `${captureWidth}px`, 'important');
+            clone.style.setProperty('box-sizing', 'border-box', 'important');
+            clone.style.setProperty('overflow', 'visible', 'important');
+            clone.style.setProperty('background', '#ffffff', 'important');
+            clone.style.setProperty('color', '#0f172a', 'important');
+            clone.style.setProperty('font-family', '"Noto Sans TC", "Microsoft JhengHei", sans-serif', 'important');
 
-            // 修正 flex 行在複製節點中可能溢出右側的問題
+            // 所有子節點統一盒模型；左右欄位允許縮排/換行，避免右欄被畫布邊界切掉。
+            clone.querySelectorAll('*').forEach(node => {
+                node.style.boxSizing = 'border-box';
+            });
             clone.querySelectorAll('.flex.justify-between').forEach(row => {
-                row.style.width = '100%';
-                row.style.boxSizing = 'border-box';
+                row.style.setProperty('display', 'flex', 'important');
+                row.style.setProperty('width', '100%', 'important');
+                row.style.setProperty('max-width', '100%', 'important');
+                row.style.setProperty('gap', '8px', 'important');
+                row.style.setProperty('justify-content', 'space-between', 'important');
+                row.style.setProperty('align-items', 'flex-start', 'important');
+                row.style.setProperty('overflow', 'visible', 'important');
+                row.querySelectorAll(':scope > span:last-child').forEach(value => {
+                    value.style.setProperty('min-width', '0', 'important');
+                    value.style.setProperty('max-width', '72%', 'important');
+                    value.style.setProperty('text-align', 'right', 'important');
+                    value.style.setProperty('white-space', 'normal', 'important');
+                    value.style.setProperty('overflow-wrap', 'anywhere', 'important');
+                });
             });
 
             const origCanvas = element.querySelector('#qrcode-container canvas');
@@ -809,7 +830,7 @@
                 scrollY: 0,
                 width: captureWidth,
                 height: clone.scrollHeight,
-                windowWidth: document.documentElement.clientWidth || captureWidth,
+                windowWidth: captureWidth,
                 backgroundColor: '#ffffff'
             };
 
