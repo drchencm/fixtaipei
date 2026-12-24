@@ -657,43 +657,7 @@
             text += `到府車馬費 (${data.districtLabel})：$${data.travelFee.toLocaleString()}\n`;
             data.selectedItems.forEach(item => {
                 text += `${item.name}：$${item.price.toLocaleString()}\n`;
-            });
-            text += `------------------------------\n`;
-            text += `項目小計：$${data.subtotal.toLocaleString()}\n`;
-            text += `到府車馬費：$${data.travelFee.toLocaleString()}\n`;
-            if (data.discountAmount > 0) {
-                text += `${data.discountLabel}：-$${data.discountAmount.toLocaleString()}\n`;
-            }
-            text += `==============================\n`;
-            text += `實收總金額：NT$${data.grandTotal.toLocaleString()}\n`;
-            text += `==============================\n\n`;
-            text += `【 本單享專屬售後保障 】\n`;
-            text += `1. 7天保固：本次服務享 7 天貼心保固，相同問題免費覆檢處理。\n`;
-            text += `2. 線上諮詢：選擇您最習慣的通訊軟體與我們聯繫，維修問題隨時線上諮詢。\n`;
-            text += `3. 舊客優惠：再次預約憑此憑證單號，即享舊客專屬折扣優惠。\n\n`;
-            text += `感謝您的支持！\n`;
-            text += `選擇您最習慣的通訊軟體與我們聯繫，獲取免費線上初步診斷\n`;
-            text += `邀請您為本次服務滿意度評分：\n${RATE_URL}\n`;
-            text += `fixtaipei.com`;
-            return text;
-        }
-
-        // 複製純文字報價明細
-        function copyDetailedQuote() {
-            const text = buildPlainTextReceipt(getReceiptData());
-            const temp = document.createElement('textarea');
-            temp.value = text;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
-
-            const toast = document.getElementById('toast-message');
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 2800);
-        }
-
-        // 匯出一頁式 PDF 收據（修正手機版滾動偏移與記憶體上限空白問題）
+        // 匯出一頁式 PDF 收據（修正文字偏右、意外分頁與手機版空白問題）
         function exportReceiptPDF() {
             const element = document.getElementById('receipt-paper');
             const btn = document.getElementById('export-pdf-btn');
@@ -711,20 +675,44 @@
 
             window.scrollTo(0, 0);
 
-            const rect = element.getBoundingClientRect();
+            // 建立一個靠左上對齊的複製節點，避免 mx-auto 與 flex 版面造成 html2canvas 水平偏移（文字偏右）
+            const clone = element.cloneNode(true);
+            clone.style.margin = '0';
+            clone.style.boxShadow = 'none';
+            clone.style.borderRadius = '0';
+            clone.style.width = `${element.offsetWidth}px`;
+            clone.style.maxWidth = 'none';
+
+            const tempWrapper = document.createElement('div');
+            tempWrapper.style.position = 'fixed';
+            tempWrapper.style.left = '0';
+            tempWrapper.style.top = '0';
+            tempWrapper.style.zIndex = '-9999';
+            tempWrapper.style.background = '#ffffff';
+            tempWrapper.style.margin = '0';
+            tempWrapper.style.padding = '0';
+            tempWrapper.appendChild(clone);
+            document.body.appendChild(tempWrapper);
+
+            const captureWidth = clone.offsetWidth;
+            const captureHeight = clone.scrollHeight;
             const pdfWidthMm = 58;
-            const pdfHeightMm = Math.max(120, Math.ceil((rect.height / rect.width) * pdfWidthMm) + 8);
+            const pdfHeightMm = Math.ceil((captureHeight / captureWidth) * pdfWidthMm) + 2;
 
             const opt = {
-                margin: [0, 0, 0, 0],
+                margin: 0,
                 filename: `TaipeiPCRepair_${data.orderId}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
-                pagebreak: { mode: ['avoid-all'] },
                 html2canvas: {
                     scale: isMobile ? 2 : 3,
                     useCORS: true,
+                    x: 0,
+                    y: 0,
                     scrollX: 0,
                     scrollY: 0,
+                    width: captureWidth,
+                    height: captureHeight,
+                    windowWidth: captureWidth,
                     backgroundColor: '#ffffff'
                 },
                 jsPDF: {
@@ -734,9 +722,21 @@
                 }
             };
 
-            html2pdf().set(opt).from(element).save()
+            html2pdf()
+                .set(opt)
+                .from(clone)
+                .toPdf()
+                .get('pdf')
+                .then(pdf => {
+                    // 強制確保僅輸出第 1 頁，移除任何多餘空白或分頁
+                    while (pdf.internal.getNumberOfPages() > 1) {
+                        pdf.deletePage(pdf.internal.getNumberOfPages());
+                    }
+                    pdf.save(opt.filename);
+                })
                 .catch(err => console.error('PDF 匯出失敗：', err))
                 .finally(() => {
+                    document.body.removeChild(tempWrapper);
                     btn.disabled = false;
                     btn.innerHTML = originalText;
                 });
